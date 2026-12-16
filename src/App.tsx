@@ -33,11 +33,15 @@ function getGridClass(count: number): string {
 
 export function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
+  const [stageBoxIds, setStageBoxIds] = useState<string[]>(() =>
+    loadAppState().boxes.map((b) => b.id)
+  );
   const [activeGame, setActiveGame] = useState<StageGameType>('box');
   const [stage, setStage] = useState<DrawStage>('idle');
   const [shuffleIntensity, setShuffleIntensity] = useState<number>(0);
   const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null);
   const [openedSlotNumber, setOpenedSlotNumber] = useState<number | null>(null);
+  const [openedIsTryAgain, setOpenedIsTryAgain] = useState<boolean>(false);
   const [currentWinnerParticipant, setCurrentWinnerParticipant] = useState<Participant | null>(
     null
   );
@@ -54,6 +58,22 @@ export function App() {
     saveAppState(state);
     audioEngine.updateConfig(state.sound);
   }, [state]);
+
+  // Keep stageBoxIds synced with Admin box additions/deletions without altering Admin order
+  useEffect(() => {
+    setStageBoxIds((prev) => {
+      const currentIds = new Set(state.boxes.map((b) => b.id));
+      const kept = prev.filter((id) => currentIds.has(id));
+      const keptSet = new Set(kept);
+      const added = state.boxes.filter((b) => !keptSet.has(b.id)).map((b) => b.id);
+      return [...kept, ...added];
+    });
+  }, [state.boxes]);
+
+  const displayBoxes = useMemo(() => {
+    const boxMap = new Map(state.boxes.map((b) => [b.id, b]));
+    return stageBoxIds.map((id) => boxMap.get(id)).filter((b): b is LuckyBox => Boolean(b));
+  }, [stageBoxIds, state.boxes]);
 
   // Cleanup shuffle timer on unmount
   useEffect(() => {
@@ -87,8 +107,8 @@ export function App() {
     window.setTimeout(() => setStageNotice(null), 3500);
   }, []);
 
-  const availableBoxes = useMemo(
-    () => state.boxes.filter((b) => b.status === 'available'),
+  const playableBoxes = useMemo(
+    () => state.boxes.filter((b) => b.status === 'available' || b.status === 'try_again'),
     [state.boxes]
   );
 
@@ -101,8 +121,8 @@ export function App() {
   const handleShuffle = useCallback(() => {
     if (isShufflingRef.current || stage === 'opening' || stage === 'winner') return;
 
-    if (availableBoxes.length === 0) {
-      showNotice('Semua hadiah telah terundi! Tekan RESET untuk memulai ulang.');
+    if (playableBoxes.length === 0) {
+      showNotice('Semua kotak telah dibuka! Tekan RESET untuk memulai ulang.');
       return;
     }
 
@@ -127,7 +147,18 @@ export function App() {
       const progress = Math.min(1, elapsed / totalMs);
 
       if (progress >= 1) {
-        // Shuffle complete -> boxes stay in their new shuffled slots under fixed 1..N numbers
+        // Final guaranteed derangement (Sattolo's algorithm) so EVERY box moves to a new position
+        // without touching state.boxes (Admin settings stay 100% intact)
+        setStageBoxIds((prev) => {
+          if (prev.length <= 1) return prev;
+          const copy = [...prev];
+          for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * i);
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+          }
+          return copy;
+        });
+
         isShufflingRef.current = false;
         setShuffleIntensity(0);
         setSelectedBoxId(null);
@@ -145,14 +176,15 @@ export function App() {
       }
       setShuffleIntensity(intensity);
 
-      // Visually permute boxes (and their prizes) across all grid slots
-      setState((prev) => {
-        const copy = [...prev.boxes];
+      // Visually permute stageBoxIds in all directions (Admin state.boxes stays untouched!)
+      setStageBoxIds((prev) => {
+        if (prev.length <= 1) return prev;
+        const copy = [...prev];
         for (let i = copy.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
+          const j = Math.floor(Math.random() * i);
           [copy[i], copy[j]] = [copy[j], copy[i]];
         }
-        return { ...prev, boxes: copy };
+        return copy;
       });
 
       audioEngine.playShuffleTick(progress);
@@ -163,7 +195,7 @@ export function App() {
     };
 
     step();
-  }, [availableBoxes.length, showNotice, stage, state.participants, state.settings.drawMode, state.settings.shuffleDuration]);
+  }, [playableBoxes.length, showNotice, stage, state.participants, state.settings.drawMode, state.settings.shuffleDuration]);
 
   // --- OPEN SELECTED BOX ---
   const handleOpenBox = useCallback(
@@ -173,12 +205,13 @@ export function App() {
         return;
       }
 
+      const isTryAgain = target.status === 'try_again';
       const displayBoxNumber =
         slotNum ??
-        (state.boxes.findIndex((b) => b.id === target.id) + 1 || target.boxNumber);
+        (displayBoxes.findIndex((b) => b.id === target.id) + 1 || target.boxNumber);
 
       let chosenParticipant: Participant | null = null;
-      if (state.settings.drawMode === 'participant') {
+      if (!isTryAgain && state.settings.drawMode === 'participant') {
         const eligible = state.participants.filter((p) => !p.hasWon);
         if (eligible.length === 0) {
           showNotice('Tidak ada peserta yang tersisa! Tambahkan peserta di Admin Panel.');
@@ -189,24 +222,29 @@ export function App() {
 
       setSelectedBoxId(target.id);
       setOpenedSlotNumber(displayBoxNumber);
+      setOpenedIsTryAgain(isTryAgain);
       setCurrentWinnerParticipant(chosenParticipant);
       setStage('opening');
 
-      // Record win immediately in state so it cannot be drawn again
+      // Record open in state so it cannot be drawn again in this round
       const nowIso = new Date().toISOString();
       const historyEntry: DrawHistoryItem = {
         id: `hist-${Date.now()}`,
         timestamp: nowIso,
         boxNumber: displayBoxNumber,
-        prizeName: target.prizeName,
-        prizeImage: target.prizeImage,
+        prizeName: isTryAgain ? 'Try Again' : target.prizeName,
+        prizeImage: isTryAgain ? undefined : target.prizeImage,
         winnerName: chosenParticipant?.name,
         drawMode: state.settings.drawMode,
       };
 
       setState((prev) => ({
         ...prev,
-        boxes: prev.boxes.map((b) => (b.id === target.id ? { ...b, status: 'won' } : b)),
+        boxes: prev.boxes.map((b) =>
+          b.id === target.id
+            ? { ...b, status: 'won', wasTryAgain: isTryAgain || b.wasTryAgain }
+            : b
+        ),
         participants: chosenParticipant
           ? prev.participants.map((p) =>
               p.id === chosenParticipant!.id
@@ -223,7 +261,7 @@ export function App() {
         history: [historyEntry, ...prev.history],
       }));
     },
-    [selectedBox, showNotice, stage, state.boxes, state.participants, state.settings.drawMode]
+    [displayBoxes, selectedBox, showNotice, stage, state.participants, state.settings.drawMode]
   );
 
   const handleWheelWin = useCallback(
@@ -262,26 +300,33 @@ export function App() {
 
   const handleNextDraw = useCallback(() => {
     setSelectedBoxId(null);
+    setOpenedIsTryAgain(false);
     setCurrentWinnerParticipant(null);
     setStage('idle');
   }, []);
 
   const handleConfirmReset = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      boxes: prev.boxes
-        .map((b) => ({ ...b, status: 'available' as const }))
-        .sort((a, b) => a.boxNumber - b.boxNumber),
-      participants: prev.participants.map((p) => ({
-        ...p,
-        hasWon: false,
-        wonAt: undefined,
-        wonPrize: undefined,
-        wonBoxNumber: undefined,
-      })),
-      wheelWonIndices: [],
-    }));
+    setState((prev) => {
+      setStageBoxIds(prev.boxes.map((b) => b.id));
+      return {
+        ...prev,
+        boxes: prev.boxes.map((b) => ({
+          ...b,
+          status: b.wasTryAgain ? ('try_again' as const) : ('available' as const),
+          wasTryAgain: false,
+        })),
+        participants: prev.participants.map((p) => ({
+          ...p,
+          hasWon: false,
+          wonAt: undefined,
+          wonPrize: undefined,
+          wonBoxNumber: undefined,
+        })),
+        wheelWonIndices: [],
+      };
+    });
     setSelectedBoxId(null);
+    setOpenedIsTryAgain(false);
     setCurrentWinnerParticipant(null);
     setStage('idle');
     setIsResetModalOpen(false);
@@ -420,8 +465,6 @@ export function App() {
           <Header
             settings={state.settings}
             sound={state.sound}
-            availableCount={availableBoxes.length}
-            totalCount={state.boxes.length}
             isFullscreen={isFullscreen}
             activeGame={activeGame}
             onChangeGame={(game) => {
@@ -455,10 +498,10 @@ export function App() {
             <LayoutGroup>
               <div
                 className={`w-full mx-auto grid gap-3 sm:gap-4 md:gap-5 ${getGridClass(
-                  state.boxes.length
+                  displayBoxes.length
                 )}`}
               >
-                {state.boxes.map((box, index) => (
+                {displayBoxes.map((box, index) => (
                   <div key={`slot-${index}`} className="flex flex-col items-center gap-1.5">
                     {/* Fixed Slot Number Above Box (never moves during shuffle) */}
                     <div className="px-3 py-0.5 rounded-full border border-[#D4AF37]/50 bg-[#0B0B0D]/80 shadow-[0_0_12px_rgba(212,175,55,0.2)]">
@@ -503,10 +546,10 @@ export function App() {
               ) : (
                 <button
                   onClick={handleShuffle}
-                  disabled={stage === 'shuffling' || availableBoxes.length === 0}
+                  disabled={stage === 'shuffling' || playableBoxes.length === 0}
                   className="flex items-center gap-3 px-9 py-3.5 rounded-full bg-gradient-to-r from-[#BF953F] via-[#F5D76E] to-[#AA771C] text-[#0B0B0D] font-cinzel font-extrabold text-base sm:text-lg tracking-[0.25em] uppercase shadow-[0_0_30px_rgba(212,175,55,0.55)] hover:shadow-[0_0_45px_rgba(245,215,110,0.85)] hover:scale-[1.03] active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none transition-all cursor-pointer"
                 >
-                  <Shuffle className={`w-5 h-5 ${stage === 'shuffling' ? 'animate-spin' : ''}`} />
+                  <Shuffle className="w-5 h-5" />
                   <span>{stage === 'shuffling' ? 'SHUFFLING...' : 'SHUFFLE'}</span>
                 </button>
               )}
@@ -537,7 +580,7 @@ export function App() {
         </>
       )}
 
-      {/* Dramatic 3D Box Opening & Winner Display */}
+      {/* Dramatic 3D Box Opening & Winner / Try Again Display */}
       <OpenBoxModal
         box={
           selectedBox
@@ -546,6 +589,7 @@ export function App() {
         }
         winnerParticipant={currentWinnerParticipant}
         drawMode={state.settings.drawMode}
+        isTryAgain={openedIsTryAgain}
         isOpen={stage === 'opening' || stage === 'winner'}
         onNextDraw={handleNextDraw}
       />

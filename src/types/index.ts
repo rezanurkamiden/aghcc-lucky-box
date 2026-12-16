@@ -1,4 +1,4 @@
-export type BoxStatus = 'available' | 'won';
+export type BoxStatus = 'available' | 'won' | 'try_again';
 
 export type DrawMode = 'prize' | 'participant';
 
@@ -10,6 +10,7 @@ export interface LuckyBox {
   prizeName: string;
   prizeImage?: string; // base64 or URL
   status: BoxStatus;
+  wasTryAgain?: boolean;
 }
 
 export interface Participant {
@@ -32,7 +33,7 @@ export interface DrawHistoryItem {
   drawMode: DrawMode;
 }
 
-export type SoundKey = 'bgm' | 'shuffle' | 'selected' | 'opening' | 'winner' | 'confetti';
+export type SoundKey = 'bgm' | 'shuffle' | 'selected' | 'opening' | 'winner' | 'confetti' | 'tryAgain';
 
 export interface SoundConfig {
   muted: boolean;

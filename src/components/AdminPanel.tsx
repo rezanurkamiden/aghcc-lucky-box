@@ -56,6 +56,7 @@ const SOUND_LABELS: { key: SoundKey; label: string }[] = [
   { key: 'opening', label: 'Opening Box Sound (Reveal)' },
   { key: 'winner', label: 'Winner Sound (Fanfare)' },
   { key: 'confetti', label: 'Confetti Pop Sound' },
+  { key: 'tryAgain', label: 'Try Again Sound (Zonk / Coba Lagi)' },
 ];
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
@@ -380,25 +381,47 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         placeholder="Nama Hadiah..."
                         className="w-full px-3 py-1.5 rounded-lg bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D4AF37]"
                       />
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() =>
-                            handleUpdateBoxField(box.id, {
-                              status: box.status === 'available' ? 'won' : 'available',
-                            })
-                          }
-                          className={`px-2.5 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider cursor-pointer ${
-                            box.status === 'available'
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                              : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                          }`}
-                        >
-                          {box.status === 'available' ? 'Available' : 'Won'}
-                        </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(
+                          [
+                            {
+                              val: 'available',
+                              label: 'Available',
+                              cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50',
+                            },
+                            {
+                              val: 'try_again',
+                              label: 'Try Again',
+                              cls: 'bg-rose-500/20 text-rose-300 border-rose-500/50',
+                            },
+                            {
+                              val: 'won',
+                              label: 'Won',
+                              cls: 'bg-amber-500/20 text-amber-300 border-amber-500/50',
+                            },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.val}
+                            onClick={() =>
+                              handleUpdateBoxField(box.id, {
+                                status: opt.val,
+                                wasTryAgain: opt.val === 'try_again',
+                              })
+                            }
+                            className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider border transition-all cursor-pointer ${
+                              box.status === opt.val
+                                ? opt.cls
+                                : 'bg-black/30 text-white/40 border-white/10 hover:text-white/75'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
                         {box.prizeImage && (
                           <button
                             onClick={() => handleUpdateBoxField(box.id, { prizeImage: undefined })}
-                            className="text-[11px] text-red-400 hover:underline cursor-pointer"
+                            className="ml-1 text-[11px] text-red-400 hover:underline cursor-pointer"
                           >
                             Hapus Foto
                           </button>

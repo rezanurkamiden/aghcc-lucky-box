@@ -301,6 +301,50 @@ class GatsbyAudioEngine {
     gain.connect(ctx.destination);
     noise.start();
   }
+
+  public playTryAgain(): void {
+    if (!this.config.sfxEnabled || this.config.muted) return;
+    if (this.playCustomAudio('tryAgain', 0.95)) return;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const vol = this.getEffectiveVolume(0.24);
+
+    // Classic playful descending "wah-wah-wah-waaaah" game-show sound
+    const notes = [
+      { freq: 392.0, time: 0, dur: 0.22, slideTo: 375 },
+      { freq: 369.99, time: 0.24, dur: 0.22, slideTo: 352 },
+      { freq: 349.23, time: 0.48, dur: 0.22, slideTo: 332 },
+      { freq: 329.63, time: 0.72, dur: 0.85, slideTo: 277.18 },
+    ];
+
+    notes.forEach(({ freq, time, dur, slideTo }) => {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now + time);
+      osc.frequency.exponentialRampToValueAtTime(slideTo, now + time + dur);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1100, now + time);
+      filter.frequency.exponentialRampToValueAtTime(480, now + time + dur);
+
+      gain.gain.setValueAtTime(0.0001, now + time);
+      gain.gain.exponentialRampToValueAtTime(vol, now + time + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + time + dur);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now + time);
+      osc.stop(now + time + dur + 0.04);
+    });
+  }
 }
 
 export const audioEngine = new GatsbyAudioEngine();

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
@@ -148,6 +148,27 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
 
   const count = availableItems.length;
   const sliceAngle = count > 0 ? 360 / count : 360;
+
+  // Gentle slow idle rotation until SPIN is pressed
+  useEffect(() => {
+    if (isSpinning || winnerData || count === 0) return;
+
+    let idleFrameId: number;
+    let lastTime = performance.now();
+    const degPerSecond = 12; // slow, elegant stage rotation
+
+    const tickIdle = (now: number) => {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+      const next = currentRotRef.current + degPerSecond * dt;
+      currentRotRef.current = next;
+      setRotation(next);
+      idleFrameId = requestAnimationFrame(tickIdle);
+    };
+
+    idleFrameId = requestAnimationFrame(tickIdle);
+    return () => cancelAnimationFrame(idleFrameId);
+  }, [isSpinning, winnerData, count]);
 
   const handleSpin = () => {
     if (isSpinning || winnerData) return;
@@ -300,7 +321,7 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
             </p>
           </div>
 
-          {/* Menu Switcher + Available Count */}
+          {/* Menu Switcher */}
           <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3">
             <div className="inline-flex items-center p-1 rounded-sm border border-[#D4AF37]/50 bg-[#0B0B0D]/85 shadow-[0_0_20px_rgba(212,175,55,0.18)]">
               <button
@@ -316,15 +337,6 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
                 LUCKY WHEEL
               </button>
             </div>
-
-            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#D4AF37]/30 bg-black/50 backdrop-blur-sm text-xs md:text-sm font-montserrat">
-              <span className="w-2 h-2 rounded-full bg-[#F5D76E] animate-pulse shadow-[0_0_8px_#F5D76E]" />
-              <span className="text-white/80">
-                Item Tersedia:{' '}
-                <strong className="text-[#F5D76E] font-semibold">{count}</strong>{' '}
-                <span className="text-white/45">/ {allItems.length}</span>
-              </span>
-            </div>
           </div>
 
           {/* Spin & Reset Action Buttons */}
@@ -334,7 +346,7 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
               disabled={isSpinning || count === 0}
               className="flex items-center gap-3 px-9 py-4 rounded-full bg-gradient-to-r from-[#BF953F] via-[#F5D76E] to-[#AA771C] text-[#0B0B0D] font-cinzel font-extrabold text-base sm:text-lg tracking-[0.24em] uppercase shadow-[0_0_35px_rgba(212,175,55,0.6)] hover:shadow-[0_0_50px_rgba(245,215,110,0.9)] hover:scale-[1.03] active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none transition-all cursor-pointer"
             >
-              <Sparkles className={`w-5 h-5 ${isSpinning ? 'animate-spin' : ''}`} />
+              <Sparkles className="w-5 h-5" />
               <span>{isSpinning ? 'SPINNING...' : 'SPIN WHEEL'}</span>
             </button>
 

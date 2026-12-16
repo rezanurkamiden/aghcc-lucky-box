@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { ArrowRight, Crown, Gift, Sparkles, Trophy, UserCheck } from 'lucide-react';
+import { ArrowRight, Crown, Gift, RotateCcw, Sparkles, Trophy, UserCheck } from 'lucide-react';
 import type { DrawMode, LuckyBox, Participant } from '../types';
 import { audioEngine } from '../utils/audioEngine';
 
@@ -9,6 +9,7 @@ interface OpenBoxModalProps {
   box: LuckyBox | null;
   winnerParticipant: Participant | null;
   drawMode: DrawMode;
+  isTryAgain?: boolean;
   isOpen: boolean;
   onNextDraw: () => void;
 }
@@ -19,6 +20,7 @@ export const OpenBoxModal: React.FC<OpenBoxModalProps> = ({
   box,
   winnerParticipant,
   drawMode,
+  isTryAgain = false,
   isOpen,
   onNextDraw,
 }) => {
@@ -37,39 +39,45 @@ export const OpenBoxModal: React.FC<OpenBoxModalProps> = ({
     const t2 = window.setTimeout(() => setPhase('lid-open'), 1350);
     const t3 = window.setTimeout(() => {
       setPhase('flash');
-      audioEngine.playConfetti();
-      // Gold & Champagne Confetti Burst!
-      const colors = ['#D4AF37', '#F5D76E', '#FFF3B0', '#FFFFFF', '#AA771C'];
-      confetti({
-        particleCount: 110,
-        spread: 85,
-        origin: { y: 0.52 },
-        colors,
-        zIndex: 100,
-      });
-      window.setTimeout(() => {
+      if (!isTryAgain) {
+        audioEngine.playConfetti();
+        // Gold & Champagne Confetti Burst!
+        const colors = ['#D4AF37', '#F5D76E', '#FFF3B0', '#FFFFFF', '#AA771C'];
         confetti({
-          particleCount: 65,
-          angle: 60,
-          spread: 60,
-          origin: { x: 0.15, y: 0.6 },
+          particleCount: 110,
+          spread: 85,
+          origin: { y: 0.52 },
           colors,
           zIndex: 100,
         });
-        confetti({
-          particleCount: 65,
-          angle: 120,
-          spread: 60,
-          origin: { x: 0.85, y: 0.6 },
-          colors,
-          zIndex: 100,
-        });
-      }, 240);
+        window.setTimeout(() => {
+          confetti({
+            particleCount: 65,
+            angle: 60,
+            spread: 60,
+            origin: { x: 0.15, y: 0.6 },
+            colors,
+            zIndex: 100,
+          });
+          confetti({
+            particleCount: 65,
+            angle: 120,
+            spread: 60,
+            origin: { x: 0.85, y: 0.6 },
+            colors,
+            zIndex: 100,
+          });
+        }, 240);
+      }
     }, 2050);
 
     const t4 = window.setTimeout(() => {
       setPhase('winner');
-      audioEngine.playWinner();
+      if (isTryAgain) {
+        audioEngine.playTryAgain();
+      } else {
+        audioEngine.playWinner();
+      }
     }, 2400);
 
     return () => {
@@ -78,7 +86,7 @@ export const OpenBoxModal: React.FC<OpenBoxModalProps> = ({
       clearTimeout(t3);
       clearTimeout(t4);
     };
-  }, [isOpen, box]);
+  }, [isOpen, box, isTryAgain]);
 
   if (!isOpen || !box) return null;
 
@@ -188,6 +196,62 @@ export const OpenBoxModal: React.FC<OpenBoxModalProps> = ({
                 OPENING BOX #{box.boxNumber}...
               </p>
             </div>
+          </motion.div>
+        ) : isTryAgain ? (
+          /* Stage 4B: TRY AGAIN DISPLAY */
+          <motion.div
+            initial={{ scale: 0.7, opacity: 0, y: 20 }}
+            animate={{
+              scale: 1,
+              opacity: 1,
+              y: 0,
+              x: [0, -14, 14, -10, 10, -5, 5, 0],
+            }}
+            transition={{
+              scale: { type: 'spring', stiffness: 180, damping: 18 },
+              x: { duration: 0.7, delay: 0.1 },
+            }}
+            className="relative z-30 w-full max-w-xl rounded-2xl border-2 border-rose-400/75 bg-gradient-to-b from-[#24131B] via-[#131118] to-[#0B0B0D] p-7 sm:p-10 text-center shadow-[0_0_80px_rgba(244,63,94,0.3)]"
+          >
+            <div className="flex items-center justify-center gap-3 mb-3">
+              <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-r from-transparent to-rose-400" />
+              <RotateCcw className="w-8 h-8 text-rose-300 animate-spin" style={{ animationDuration: '3s' }} />
+              <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-l from-transparent to-rose-400" />
+            </div>
+
+            <h2 className="font-cinzel font-extrabold text-3xl sm:text-5xl text-rose-300 tracking-[0.22em] drop-shadow-[0_2px_20px_rgba(244,63,94,0.5)] mb-2">
+              TRY AGAIN!
+            </h2>
+
+            <p className="font-montserrat text-xs sm:text-sm tracking-[0.3em] uppercase text-[#F5D76E]/80 mb-6">
+              LUCKY BOX #{box.boxNumber}
+            </p>
+
+            <div className="mx-auto mb-6 w-24 h-24 rounded-full border-2 border-rose-400/60 bg-rose-500/15 flex items-center justify-center shadow-[0_0_30px_rgba(244,63,94,0.25)]">
+              <RotateCcw className="w-11 h-11 text-rose-300" />
+            </div>
+
+            <h3 className="font-playfair font-bold text-xl sm:text-2xl text-white mb-2">
+              Belum Beruntung Kali Ini!
+            </h3>
+            <p className="text-sm text-white/65 mb-7 font-montserrat">
+              Jangan menyerah — silakan pilih kotak keberuntungan lainnya.
+            </p>
+
+            <motion.button
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={onNextDraw}
+              className="inline-flex items-center gap-3 px-8 py-3.5 rounded-full bg-gradient-to-r from-[#BF953F] via-[#F5D76E] to-[#AA771C] text-[#0B0B0D] font-montserrat font-bold text-sm sm:text-base tracking-[0.22em] uppercase shadow-[0_0_30px_rgba(245,215,110,0.55)] hover:brightness-110 transition-all cursor-pointer"
+            >
+              <RotateCcw className="w-5 h-5" />
+              <span>COBA LAGI</span>
+              <ArrowRight className="w-5 h-5" />
+            </motion.button>
+
+            <p className="mt-3 text-[11px] text-white/40 tracking-widest uppercase">
+              Tekan ENTER atau ESC untuk melanjutkan
+            </p>
           </motion.div>
         ) : (
           /* Stage 4: WINNER DISPLAY */

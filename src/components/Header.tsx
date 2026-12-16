@@ -7,8 +7,6 @@ export type StageGameType = 'box' | 'wheel';
 interface HeaderProps {
   settings: EventSettings;
   sound: SoundConfig;
-  availableCount: number;
-  totalCount: number;
   isFullscreen: boolean;
   activeGame: StageGameType;
   onChangeGame: (game: StageGameType) => void;
@@ -21,8 +19,6 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   settings,
   sound,
-  availableCount,
-  totalCount,
   isFullscreen,
   activeGame,
   onChangeGame,
@@ -107,7 +103,7 @@ export const Header: React.FC<HeaderProps> = ({
           {settings.eventTitle}
         </h1>
 
-        {/* Lucky Box / Lucky Wheel Menu Switcher & Available Indicator */}
+        {/* Lucky Box / Lucky Wheel Menu Switcher */}
         <div className="mt-2 flex flex-wrap items-center justify-center gap-3 md:gap-4">
           <div className="inline-flex items-center p-1 rounded-sm border border-[#D4AF37]/50 bg-[#0B0B0D]/85 shadow-[0_0_20px_rgba(212,175,55,0.18)]">
             <button
@@ -130,17 +126,6 @@ export const Header: React.FC<HeaderProps> = ({
             >
               LUCKY WHEEL
             </button>
-          </div>
-
-          <div className="flex items-center gap-2 px-3.5 py-1 rounded-full border border-[#D4AF37]/30 bg-black/50 backdrop-blur-sm text-xs md:text-sm font-montserrat">
-            <span className="w-2 h-2 rounded-full bg-[#F5D76E] animate-pulse shadow-[0_0_8px_#F5D76E]" />
-            <span className="text-white/80">
-              Hadiah Tersedia:{' '}
-              <strong className="text-[#F5D76E] font-semibold">
-                {availableCount}
-              </strong>{' '}
-              <span className="text-white/45">/ {totalCount}</span>
-            </span>
           </div>
         </div>
       </div>
