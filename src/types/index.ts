@@ -1,0 +1,63 @@
+export type BoxStatus = 'available' | 'won';
+
+export type DrawMode = 'prize' | 'participant';
+
+export type DrawStage = 'idle' | 'shuffling' | 'selected' | 'opening' | 'winner';
+
+export interface LuckyBox {
+  id: string;
+  boxNumber: number;
+  prizeName: string;
+  prizeImage?: string; // base64 or URL
+  status: BoxStatus;
+}
+
+export interface Participant {
+  id: string;
+  name: string;
+  department?: string; // optional extra info e.g. table / ticket number
+  hasWon: boolean;
+  wonAt?: string;
+  wonPrize?: string;
+  wonBoxNumber?: number;
+}
+
+export interface DrawHistoryItem {
+  id: string;
+  timestamp: string;
+  boxNumber: number;
+  prizeName: string;
+  prizeImage?: string;
+  winnerName?: string;
+  drawMode: DrawMode;
+}
+
+export type SoundKey = 'bgm' | 'shuffle' | 'selected' | 'opening' | 'winner' | 'confetti';
+
+export interface SoundConfig {
+  muted: boolean;
+  volume: number; // 0 to 1
+  bgmEnabled: boolean;
+  sfxEnabled: boolean;
+  customAudio: Partial<Record<SoundKey, string>>; // base64 data URLs
+}
+
+export interface EventSettings {
+  eventName: string;
+  eventTitle: string;
+  eventSubtitle: string;
+  eventYear: string;
+  logoUrl: string;
+  shuffleDuration: number; // 5 to 15 seconds
+  drawMode: DrawMode;
+  wheelItemsText: string; // Comma-separated items for Lucky Wheel
+}
+
+export interface AppState {
+  boxes: LuckyBox[];
+  participants: Participant[];
+  history: DrawHistoryItem[];
+  settings: EventSettings;
+  sound: SoundConfig;
+  wheelWonIndices: number[];
+}
