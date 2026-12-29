@@ -721,7 +721,7 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
               </motion.div>
 
               <p className="font-playfair italic text-xs sm:text-sm tracking-[0.38em] uppercase text-[#F5D76E] mb-1">
-                CONGRATULATIONS • GRAND PRIZE
+                CONGRATULATIONS
               </p>
 
               <motion.h2
@@ -741,7 +741,7 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
               >
                 <div className="flex items-center justify-center gap-2 text-xs tracking-[0.3em] uppercase text-[#F5D76E]/80 mb-2">
                   <Trophy className="w-4 h-4" />
-                  <span>HADIAH / PEMENANG GRAND PRIZE</span>
+                  <span>PEMENANG</span>
                 </div>
                 <h3 className="font-cinzel font-extrabold text-3xl sm:text-5xl text-white tracking-wide drop-shadow-[0_2px_18px_rgba(245,215,110,0.55)]">
                   {winnerData.label}

@@ -206,14 +206,18 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
       const reelCount = targetArr.length;
       setLockedCount(0);
 
-      const spinDurationMs = Math.max(4, Math.min(12, settings.shuffleDuration)) * 1000;
-      const baseLockStart = Math.round(spinDurationMs * 0.45);
-      const lockStep = Math.round((spinDurationMs * 0.55) / Math.max(1, reelCount));
+      // Total spin duration (longer for dramatic single-spin suspense on final digits)
+      const spinDurationMs = Math.max(7, Math.min(18, settings.shuffleDuration + 2)) * 1000;
+      const baseLockStart = Math.round(spinDurationMs * 0.35);
+      const remainingWindow = spinDurationMs - baseLockStart;
 
       let currentLocked = 0;
       const startTime = performance.now();
+      let isDone = false;
 
-      const tickInterval = window.setInterval(() => {
+      // Dynamic tick loop that slows down progressively as final digits approach
+      const runTick = () => {
+        if (isDone) return;
         const elapsed = performance.now() - startTime;
         const progress = Math.min(1, elapsed / spinDurationMs);
         audioEngine.playShuffleTick(progress);
@@ -224,12 +228,21 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
             return SPIN_CHARS[Math.floor(Math.random() * SPIN_CHARS.length)];
           })
         );
-      }, 65);
-      timersRef.current.push(tickInterval);
 
-      // Lock reels sequentially from left to right
+        // Ramp tick interval from 55ms (fast) -> up to 340ms (dramatic slow crawl on last digit)
+        const slowFactor = Math.pow(progress, 2.4);
+        const nextDelay = Math.round(55 + slowFactor * 285);
+        const tTick = window.setTimeout(runTick, nextDelay);
+        timersRef.current.push(tTick);
+      };
+      runTick();
+
+      // Lock reels sequentially from left to right with accelerating pause on the last 2-3 digits
       for (let r = 0; r < reelCount; r++) {
-        const lockAt = baseLockStart + r * lockStep;
+        const ratio = reelCount > 1 ? r / (reelCount - 1) : 1;
+        const curvedRatio = Math.pow(ratio, 2.1); // last digits wait noticeably longer
+        const lockAt = baseLockStart + Math.round(remainingWindow * curvedRatio);
+
         const tId = window.setTimeout(() => {
           currentLocked = r + 1;
           setLockedCount(currentLocked);
@@ -245,10 +258,10 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
           );
 
           if (currentLocked === reelCount) {
-            clearInterval(tickInterval);
+            isDone = true;
             const winDelay = window.setTimeout(
               () => fireJackpotCelebration(picked, chosenParticipant),
-              380
+              550
             );
             timersRef.current.push(winDelay);
           }
@@ -303,7 +316,7 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
   const marqueeBulbs = useMemo(() => Array.from({ length: 18 }, (_, i) => i), []);
 
   return (
-    <div className="relative z-10 flex-1 w-full flex flex-col items-center justify-center px-4 sm:px-8 py-3">
+    <div className="relative flex-1 w-full flex flex-col items-center justify-center px-4 sm:px-8 py-3">
       {/* Classic Black & Gold Casino Machine + Lever */}
       <div className="relative flex items-center justify-center w-full max-w-4xl">
         {/* Main Jackpot Cabinet */}
@@ -589,13 +602,13 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
                 <span className="h-[1px] w-14 bg-gradient-to-l from-transparent to-[#F5D76E]" />
               </div>
 
-              <h2 className="font-cinzel font-extrabold text-3xl sm:text-5xl animate-shimmer-gold tracking-[0.25em] mb-5">
-                JACKPOT!
+              <h2 className="font-cinzel font-extrabold text-2xl sm:text-4xl animate-shimmer-gold tracking-[0.2em] mb-5">
+                CONGRATULATIONS
               </h2>
 
               <div className="mx-auto mb-6 py-5 px-6 rounded-2xl border border-[#F5D76E]/60 bg-gradient-to-r from-[#D4AF37]/10 via-[#F5D76E]/20 to-[#D4AF37]/10">
                 <span className="text-[11px] uppercase tracking-[0.28em] text-[#F5D76E]/80 block mb-1">
-                  NOMOR / KODE PEMENANG
+                  YOU ARE WINNER
                 </span>
                 <h3 className="font-cinzel font-extrabold text-3xl sm:text-5xl text-white tracking-wider">
                   {winnerData.label}
