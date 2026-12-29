@@ -2,7 +2,7 @@ import React from 'react';
 import { Maximize2, Minimize2, Music, Settings, Volume2, VolumeX } from 'lucide-react';
 import type { EventSettings, SoundConfig } from '../types';
 
-export type StageGameType = 'box' | 'wheel';
+export type StageGameType = 'box' | 'wheel' | 'slot';
 
 interface HeaderProps {
   settings: EventSettings;
@@ -125,6 +125,16 @@ export const Header: React.FC<HeaderProps> = ({
               }`}
             >
               LUCKY WHEEL
+            </button>
+            <button
+              onClick={() => onChangeGame('slot')}
+              className={`px-4 py-1 font-cinzel font-bold text-xs md:text-sm tracking-[0.25em] uppercase transition-all cursor-pointer ${
+                activeGame === 'slot'
+                  ? 'bg-gradient-to-r from-[#BF953F] via-[#F5D76E] to-[#AA771C] text-[#0B0B0D] shadow-[0_0_15px_rgba(245,215,110,0.5)]'
+                  : 'text-[#F5D76E]/70 hover:text-[#F5D76E]'
+              }`}
+            >
+              SLOT MACHINE
             </button>
           </div>
         </div>

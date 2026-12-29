@@ -5,7 +5,6 @@ import {
   ArrowDownAZ,
   ArrowRight,
   Crown,
-  Gift,
   ListChecks,
   Maximize2,
   Minimize2,
@@ -37,6 +36,7 @@ interface LuckyWheelStageProps {
   participants: Participant[];
   onChangeGame: (game: StageGameType) => void;
   onUpdateWheelText: (text: string) => void;
+  onUpdateWheelDuration: (seconds: number) => void;
   onResetWheelWon: () => void;
   onToggleMute: () => void;
   onToggleBgm: () => void;
@@ -93,6 +93,7 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
   participants,
   onChangeGame,
   onUpdateWheelText,
+  onUpdateWheelDuration,
   onResetWheelWon,
   onToggleMute,
   onToggleBgm,
@@ -196,13 +197,14 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
     const currentMod = ((currentRotRef.current % 360) + 360) % 360;
     const deltaMod = (desiredMod - currentMod + 360) % 360;
 
-    const extraSpins = (6 + Math.floor(Math.random() * 4)) * 360;
+    const durationSec = Math.max(5, Math.min(60, settings.wheelDuration || 15));
+    const extraSpins = (Math.max(6, Math.round(durationSec * 1.1)) + Math.floor(Math.random() * 4)) * 360;
     const jitter = (Math.random() - 0.5) * Math.min(sliceAngle * 0.45, 10);
     const startRot = currentRotRef.current;
     const targetRot = startRot + extraSpins + deltaMod + jitter;
 
     setIsSpinning(true);
-    const durationMs = Math.max(5, Math.min(15, settings.shuffleDuration)) * 1000;
+    const durationMs = durationSec * 1000;
     const startTime = performance.now();
     let lastSegmentBoundary = Math.floor(startRot / sliceAngle);
 
@@ -227,13 +229,43 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
         setIsSpinning(false);
         audioEngine.playWinner();
         audioEngine.playConfetti();
+        const colors = ['#D4AF37', '#F5D76E', '#FFF3B0', '#FFFFFF', '#AA771C'];
         confetti({
-          particleCount: 115,
-          spread: 85,
+          particleCount: 140,
+          spread: 95,
           origin: { y: 0.52 },
-          colors: ['#D4AF37', '#F5D76E', '#FFF3B0', '#FFFFFF', '#AA771C'],
+          colors,
           zIndex: 100,
         });
+        window.setTimeout(() => {
+          confetti({
+            particleCount: 85,
+            angle: 60,
+            spread: 70,
+            origin: { x: 0.1, y: 0.65 },
+            colors,
+            zIndex: 100,
+          });
+          confetti({
+            particleCount: 85,
+            angle: 120,
+            spread: 70,
+            origin: { x: 0.9, y: 0.65 },
+            colors,
+            zIndex: 100,
+          });
+        }, 300);
+        window.setTimeout(() => {
+          audioEngine.playConfetti();
+          confetti({
+            particleCount: 100,
+            spread: 120,
+            startVelocity: 45,
+            origin: { y: 0.35 },
+            colors,
+            zIndex: 100,
+          });
+        }, 700);
         setWinnerData({ label: pickedItem.label, participant: chosenParticipant });
         onWin(pickedItem.index, pickedItem.label, chosenParticipant);
       }
@@ -326,15 +358,21 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
             <div className="inline-flex items-center p-1 rounded-sm border border-[#D4AF37]/50 bg-[#0B0B0D]/85 shadow-[0_0_20px_rgba(212,175,55,0.18)]">
               <button
                 onClick={() => !isSpinning && onChangeGame('box')}
-                className="px-4 py-1.5 font-cinzel font-bold text-xs md:text-sm tracking-[0.22em] uppercase text-[#F5D76E]/70 hover:text-[#F5D76E] transition-all cursor-pointer"
+                className="px-3.5 py-1.5 font-cinzel font-bold text-xs md:text-sm tracking-[0.2em] uppercase text-[#F5D76E]/70 hover:text-[#F5D76E] transition-all cursor-pointer"
               >
                 LUCKY BOX
               </button>
               <button
                 onClick={() => onChangeGame('wheel')}
-                className="px-4 py-1.5 font-cinzel font-bold text-xs md:text-sm tracking-[0.22em] uppercase bg-gradient-to-r from-[#BF953F] via-[#F5D76E] to-[#AA771C] text-[#0B0B0D] shadow-[0_0_15px_rgba(245,215,110,0.5)] cursor-pointer"
+                className="px-3.5 py-1.5 font-cinzel font-bold text-xs md:text-sm tracking-[0.2em] uppercase bg-gradient-to-r from-[#BF953F] via-[#F5D76E] to-[#AA771C] text-[#0B0B0D] shadow-[0_0_15px_rgba(245,215,110,0.5)] cursor-pointer"
               >
                 LUCKY WHEEL
+              </button>
+              <button
+                onClick={() => !isSpinning && onChangeGame('slot')}
+                className="px-3.5 py-1.5 font-cinzel font-bold text-xs md:text-sm tracking-[0.2em] uppercase text-[#F5D76E]/70 hover:text-[#F5D76E] transition-all cursor-pointer"
+              >
+                SLOT MACHINE
               </button>
             </div>
           </div>
@@ -578,7 +616,25 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
                     className="flex-1 w-full p-3.5 rounded-xl bg-black/60 border border-[#D4AF37]/35 text-sm text-white leading-relaxed focus:outline-none focus:border-[#F5D76E] resize-none"
                   />
 
-                  <p className="mt-2.5 text-[11px] text-white/50">
+                  <div className="mt-3 pt-3 border-t border-white/10">
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="text-white/70">Durasi Putaran Roda</span>
+                      <span className="font-bold text-[#F5D76E]">
+                        {settings.wheelDuration || 15} Detik
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={5}
+                      max={60}
+                      step={5}
+                      value={settings.wheelDuration || 15}
+                      onChange={(e) => onUpdateWheelDuration(Number(e.target.value))}
+                      className="w-full accent-[#D4AF37]"
+                    />
+                  </div>
+
+                  <p className="mt-2 text-[11px] text-white/50">
                     Tips: Ketik atau paste daftar (1 per baris atau pisah koma). Perubahan langsung tampil di roda.
                   </p>
                 </div>
@@ -620,45 +676,85 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Winner Modal for Lucky Wheel */}
+      {/* Grand Prize Winner Modal for Lucky Wheel */}
       <AnimatePresence>
         {winnerData && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 backdrop-blur-lg p-4 overflow-hidden"
           >
+            {/* Rotating Golden Spotlight Rays */}
             <motion.div
-              initial={{ scale: 0.7, opacity: 0, y: 20 }}
+              animate={{ rotate: 360 }}
+              transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
+              className="absolute w-[950px] h-[950px] rounded-full opacity-45 pointer-events-none"
+              style={{
+                background:
+                  'conic-gradient(from 0deg, transparent 0deg, rgba(245,215,110,0.28) 15deg, transparent 30deg, rgba(212,175,55,0.22) 60deg, transparent 75deg, rgba(245,215,110,0.28) 120deg, transparent 135deg, rgba(212,175,55,0.22) 180deg, transparent 195deg, rgba(245,215,110,0.28) 240deg, transparent 255deg, rgba(212,175,55,0.22) 300deg, transparent 315deg)',
+              }}
+            />
+
+            <motion.div
+              initial={{ scale: 0.55, opacity: 0, y: 30 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.85, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 180, damping: 18 }}
-              className="relative w-full max-w-xl rounded-2xl border-2 border-[#F5D76E] bg-gradient-to-b from-[#161B29] via-[#10131B] to-[#0B0B0D] p-7 sm:p-10 text-center shadow-[0_0_90px_rgba(212,175,55,0.45)]"
+              transition={{ type: 'spring', stiffness: 170, damping: 16 }}
+              className="relative w-full max-w-2xl rounded-3xl border-2 border-[#F5D76E] bg-gradient-to-b from-[#211B10] via-[#10131B] to-[#0B0B0D] p-8 sm:p-12 text-center shadow-[0_0_120px_rgba(245,215,110,0.55)]"
             >
-              <div className="flex items-center justify-center gap-3 mb-3">
-                <span className="h-[1px] w-14 bg-gradient-to-r from-transparent to-[#F5D76E]" />
-                <Trophy className="w-8 h-8 text-[#F5D76E]" />
-                <span className="h-[1px] w-14 bg-gradient-to-l from-transparent to-[#F5D76E]" />
-              </div>
+              {/* Inner Art Deco Border */}
+              <div className="absolute inset-3 rounded-2xl border border-[#D4AF37]/35 pointer-events-none" />
 
-              <h2 className="font-cinzel font-extrabold text-3xl sm:text-5xl animate-shimmer-gold tracking-[0.25em] mb-5">
+              {/* Grand Prize Crown + Trophy */}
+              <motion.div
+                initial={{ y: -12, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ delay: 0.15 }}
+                className="flex items-center justify-center gap-3 mb-3"
+              >
+                <span className="h-[1px] w-16 sm:w-24 bg-gradient-to-r from-transparent to-[#F5D76E]" />
+                <div className="p-3 rounded-full border border-[#F5D76E]/70 bg-gradient-to-br from-[#F5D76E]/25 to-black shadow-[0_0_30px_rgba(245,215,110,0.65)]">
+                  <Crown className="w-9 h-9 text-[#F5D76E]" />
+                </div>
+                <span className="h-[1px] w-16 sm:w-24 bg-gradient-to-l from-transparent to-[#F5D76E]" />
+              </motion.div>
+
+              <p className="font-playfair italic text-xs sm:text-sm tracking-[0.38em] uppercase text-[#F5D76E] mb-1">
+                CONGRATULATIONS • GRAND PRIZE
+              </p>
+
+              <motion.h2
+                initial={{ letterSpacing: '0.12em' }}
+                animate={{ letterSpacing: '0.28em' }}
+                transition={{ duration: 0.8 }}
+                className="font-cinzel font-extrabold text-4xl sm:text-6xl animate-shimmer-gold mb-6 drop-shadow-[0_4px_24px_rgba(245,215,110,0.6)]"
+              >
                 WINNER!
-              </h2>
+              </motion.h2>
 
-              <div className="mx-auto mb-5 w-20 h-20 rounded-full border-2 border-[#D4AF37]/70 bg-gradient-to-br from-[#D4AF37]/20 to-black flex items-center justify-center">
-                <Gift className="w-10 h-10 text-[#F5D76E]" />
-              </div>
-
-              <span className="text-[11px] uppercase tracking-[0.28em] text-white/50 block mb-1">
-                HASIL LUCKY WHEEL
-              </span>
-              <h3 className="font-playfair font-bold text-2xl sm:text-4xl text-white mb-6">
-                {winnerData.label}
-              </h3>
+              <motion.div
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ delay: 0.25 }}
+                className="mx-auto mb-6 py-6 px-6 rounded-2xl border border-[#F5D76E]/60 bg-gradient-to-r from-[#D4AF37]/10 via-[#F5D76E]/20 to-[#D4AF37]/10 shadow-[0_0_45px_rgba(212,175,55,0.28)]"
+              >
+                <div className="flex items-center justify-center gap-2 text-xs tracking-[0.3em] uppercase text-[#F5D76E]/80 mb-2">
+                  <Trophy className="w-4 h-4" />
+                  <span>HADIAH / PEMENANG GRAND PRIZE</span>
+                </div>
+                <h3 className="font-cinzel font-extrabold text-3xl sm:text-5xl text-white tracking-wide drop-shadow-[0_2px_18px_rgba(245,215,110,0.55)]">
+                  {winnerData.label}
+                </h3>
+              </motion.div>
 
               {settings.drawMode === 'participant' && winnerData.participant && (
-                <div className="mx-auto max-w-md mb-7 py-4 px-6 rounded-xl border border-[#F5D76E]/50 bg-gradient-to-r from-[#D4AF37]/10 via-[#F5D76E]/20 to-[#D4AF37]/10">
+                <motion.div
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ delay: 0.4 }}
+                  className="mx-auto max-w-md mb-7 py-4 px-6 rounded-xl border border-[#F5D76E]/50 bg-black/50"
+                >
                   <div className="flex items-center justify-center gap-2 text-xs tracking-[0.25em] uppercase text-[#F5D76E] mb-1">
                     <UserCheck className="w-4 h-4" />
                     <span>PEMENANG BERUNTUNG</span>
@@ -671,17 +767,19 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
                       {winnerData.participant.department}
                     </p>
                   )}
-                </div>
+                </motion.div>
               )}
 
-              <button
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={handleNextSpin}
-                className="inline-flex items-center gap-3 px-8 py-3.5 rounded-full bg-gradient-to-r from-[#BF953F] via-[#F5D76E] to-[#AA771C] text-[#0B0B0D] font-montserrat font-bold text-sm sm:text-base tracking-[0.22em] uppercase shadow-[0_0_30px_rgba(245,215,110,0.65)] hover:brightness-110 transition-all cursor-pointer"
+                className="relative z-10 inline-flex items-center gap-3 px-10 py-4 rounded-full bg-gradient-to-r from-[#BF953F] via-[#FFF3B0] to-[#AA771C] text-[#0B0B0D] font-cinzel font-extrabold text-sm sm:text-base tracking-[0.25em] uppercase shadow-[0_0_40px_rgba(245,215,110,0.75)] hover:brightness-110 transition-all cursor-pointer"
               >
                 <Sparkles className="w-5 h-5" />
                 <span>NEXT DRAW</span>
                 <ArrowRight className="w-5 h-5" />
-              </button>
+              </motion.button>
             </motion.div>
           </motion.div>
         )}

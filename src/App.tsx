@@ -16,6 +16,7 @@ import { ArtDecoBackground } from './components/ArtDecoBackground';
 import { Header, type StageGameType } from './components/Header';
 import { LuckyBoxCard } from './components/LuckyBoxCard';
 import { LuckyWheelStage } from './components/LuckyWheelStage';
+import { SlotMachineStage } from './components/SlotMachineStage';
 import { OpenBoxModal } from './components/OpenBoxModal';
 import { ConfirmResetModal } from './components/ConfirmResetModal';
 import { AdminPanel } from './components/AdminPanel';
@@ -298,6 +299,40 @@ export function App() {
     [state.settings.drawMode]
   );
 
+  const handleSlotWin = useCallback(
+    (itemIndex: number, itemLabel: string, chosenParticipant: Participant | null) => {
+      const nowIso = new Date().toISOString();
+      const historyEntry: DrawHistoryItem = {
+        id: `hist-${Date.now()}`,
+        timestamp: nowIso,
+        boxNumber: itemIndex + 1,
+        prizeName: itemLabel,
+        winnerName: chosenParticipant?.name,
+        drawMode: state.settings.drawMode,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        slotWonIndices: [...prev.slotWonIndices, itemIndex],
+        participants: chosenParticipant
+          ? prev.participants.map((p) =>
+              p.id === chosenParticipant.id
+                ? {
+                    ...p,
+                    hasWon: true,
+                    wonAt: nowIso,
+                    wonPrize: itemLabel,
+                    wonBoxNumber: itemIndex + 1,
+                  }
+                : p
+            )
+          : prev.participants,
+        history: [historyEntry, ...prev.history],
+      }));
+    },
+    [state.settings.drawMode]
+  );
+
   const handleNextDraw = useCallback(() => {
     setSelectedBoxId(null);
     setOpenedIsTryAgain(false);
@@ -323,6 +358,7 @@ export function App() {
           wonBoxNumber: undefined,
         })),
         wheelWonIndices: [],
+        slotWonIndices: [],
       };
     });
     setSelectedBoxId(null);
@@ -446,6 +482,12 @@ export function App() {
               wheelWonIndices: [],
             }))
           }
+          onUpdateWheelDuration={(seconds) =>
+            setState((prev) => ({
+              ...prev,
+              settings: { ...prev.settings, wheelDuration: seconds },
+            }))
+          }
           onResetWheelWon={() => setState((prev) => ({ ...prev, wheelWonIndices: [] }))}
           onToggleMute={() =>
             handleUpdateSound({ ...state.sound, muted: !state.sound.muted })
@@ -482,7 +524,26 @@ export function App() {
             onToggleFullscreen={toggleFullscreen}
             onOpenAdmin={() => setIsAdminOpen(true)}
           />
-          {/* Main Lucky Box Grid Stage */}
+          {activeGame === 'slot' ? (
+            <SlotMachineStage
+              settings={state.settings}
+              slotWonIndices={state.slotWonIndices}
+              participants={state.participants}
+              onUpdateSlotText={(text) =>
+                setState((prev) => ({
+                  ...prev,
+                  settings: { ...prev.settings, slotItemsText: text },
+                  slotWonIndices: [],
+                }))
+              }
+              onResetSlotWon={() => setState((prev) => ({ ...prev, slotWonIndices: [] }))}
+              onWin={handleSlotWin}
+              onRequestReset={() => setIsResetModalOpen(true)}
+              onShowNotice={showNotice}
+            />
+          ) : (
+            <>
+              {/* Main Lucky Box Grid Stage */}
           <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-8 py-3">
             {/* Selected Banner */}
             {stage === 'selected' && selectedBox && (
@@ -574,9 +635,11 @@ export function App() {
               <span>•</span>
               <span>R: Reset</span>
               <span>•</span>
-              <span>CTRL+SHIFT+A: Admin</span>
-            </div>
-          </footer>
+                <span>CTRL+SHIFT+A: Admin</span>
+              </div>
+            </footer>
+            </>
+          )}
         </>
       )}
 
@@ -611,6 +674,7 @@ export function App() {
         onUpdateSettings={handleUpdateSettings}
         onUpdateSound={handleUpdateSound}
         onResetWheelWon={() => setState((prev) => ({ ...prev, wheelWonIndices: [] }))}
+        onResetSlotWon={() => setState((prev) => ({ ...prev, slotWonIndices: [] }))}
         onClearHistory={handleClearHistory}
       />
     </div>

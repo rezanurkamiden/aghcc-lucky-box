@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS: EventSettings = {
   eventYear: '2027',
   logoUrl: '/aston-logo.png',
   shuffleDuration: 7,
+  wheelDuration: 15,
   drawMode: 'prize',
   wheelItemsText: [
     'Voucher Stay Executive',
@@ -54,6 +55,18 @@ export const DEFAULT_SETTINGS: EventSettings = {
     'Coffee Maker',
     'Powerbank Premium',
     'Surprise Gift',
+  ].join('\n'),
+  slotItemsText: [
+    'GD-27-001',
+    'GD-27-002',
+    'GD-27-003',
+    'GD-27-004',
+    'GD-27-005',
+    'GD-27-006',
+    'GD-27-007',
+    'GD-27-008',
+    'GD-27-009',
+    'GD-27-010',
   ].join('\n'),
 };
 
@@ -72,6 +85,7 @@ export const getDefaultState = (): AppState => ({
   settings: DEFAULT_SETTINGS,
   sound: DEFAULT_SOUND,
   wheelWonIndices: [],
+  slotWonIndices: [],
 });
 
 export const loadAppState = (): AppState => {
@@ -86,6 +100,7 @@ export const loadAppState = (): AppState => {
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
       sound: { ...DEFAULT_SOUND, ...(parsed.sound || {}) },
       wheelWonIndices: Array.isArray(parsed.wheelWonIndices) ? parsed.wheelWonIndices : [],
+      slotWonIndices: Array.isArray(parsed.slotWonIndices) ? parsed.slotWonIndices : [],
     };
   } catch (err) {
     console.warn('Failed to load state from LocalStorage, using defaults:', err);

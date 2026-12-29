@@ -44,6 +44,7 @@ interface AdminPanelProps {
   onUpdateSettings: (settings: EventSettings) => void;
   onUpdateSound: (sound: SoundConfig) => void;
   onResetWheelWon: () => void;
+  onResetSlotWon: () => void;
   onClearHistory: () => void;
 }
 
@@ -68,6 +69,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onUpdateSettings,
   onUpdateSound,
   onResetWheelWon,
+  onResetSlotWon,
   onClearHistory,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('boxes');
@@ -712,7 +714,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   {/* Shuffle Duration */}
                   <div>
                     <div className="flex justify-between text-xs mb-1">
-                      <span className="text-white/60">Durasi Shuffle</span>
+                      <span className="text-white/60">Durasi Shuffle Lucky Box</span>
                       <span className="text-[#F5D76E] font-bold">
                         {state.settings.shuffleDuration} Detik
                       </span>
@@ -727,6 +729,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         onUpdateSettings({
                           ...state.settings,
                           shuffleDuration: Number(e.target.value),
+                        })
+                      }
+                      className="w-full accent-[#D4AF37]"
+                    />
+                  </div>
+
+                  {/* Lucky Wheel Duration (up to 60s) */}
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-white/60">Durasi Putaran Lucky Wheel (Grand Prize)</span>
+                      <span className="text-[#F5D76E] font-bold">
+                        {state.settings.wheelDuration || 15} Detik
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={5}
+                      max={60}
+                      step={5}
+                      value={state.settings.wheelDuration || 15}
+                      onChange={(e) =>
+                        onUpdateSettings({
+                          ...state.settings,
+                          wheelDuration: Number(e.target.value),
                         })
                       }
                       className="w-full accent-[#D4AF37]"
@@ -810,6 +836,50 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           className="text-[11px] text-[#F5D76E] hover:underline cursor-pointer"
                         >
                           Reset Item Lucky Wheel
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Slot Machine Separate Entries */}
+                  <div className="pt-3 border-t border-white/10">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-xs font-bold uppercase tracking-wider text-[#F5D76E]">
+                        Data Slot Machine (1 per baris atau pisah koma)
+                      </label>
+                      <span className="text-[11px] text-white/55">
+                        {
+                          state.settings.slotItemsText
+                            .split(/[\n,]+/)
+                            .map((s) => s.trim())
+                            .filter(Boolean).length
+                        }{' '}
+                        item
+                      </span>
+                    </div>
+                    <textarea
+                      rows={4}
+                      value={state.settings.slotItemsText}
+                      onChange={(e) => {
+                        onUpdateSettings({
+                          ...state.settings,
+                          slotItemsText: e.target.value,
+                        });
+                        onResetSlotWon();
+                      }}
+                      placeholder="Masukkan nomor undian / kode kupon / nomor meja..."
+                      className="w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                    <div className="mt-1.5 flex items-center justify-between">
+                      <span className="text-[11px] text-white/45">
+                        Sudah keluar: {state.slotWonIndices.length}
+                      </span>
+                      {state.slotWonIndices.length > 0 && (
+                        <button
+                          onClick={onResetSlotWon}
+                          className="text-[11px] text-[#F5D76E] hover:underline cursor-pointer"
+                        >
+                          Reset Item Slot Machine
                         </button>
                       )}
                     </div>

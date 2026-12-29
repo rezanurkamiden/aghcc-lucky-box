@@ -345,6 +345,31 @@ class GatsbyAudioEngine {
       osc.stop(now + time + dur + 0.04);
     });
   }
+
+  public playSlotStop(reelIndex = 0): void {
+    if (!this.config.sfxEnabled || this.config.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const vol = this.getEffectiveVolume(0.24);
+
+    // Crisp mechanical reel lock + rising golden chime per reel
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    const pitch = 220 + reelIndex * 55;
+    osc.frequency.setValueAtTime(pitch, now);
+    osc.frequency.exponentialRampToValueAtTime(pitch * 1.4, now + 0.08);
+
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
 }
 
 export const audioEngine = new GatsbyAudioEngine();
