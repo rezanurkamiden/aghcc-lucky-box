@@ -53,6 +53,8 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
   // For character-reel mode (codes/numbers <= 12 chars)
   const [displayChars, setDisplayChars] = useState<string[]>(['G', 'A', 'T', 'S', 'B', 'Y']);
   const [lockedCount, setLockedCount] = useState<number>(6);
+  const [rollTick, setRollTick] = useState<number>(0);
+  const [tickDurationSec, setTickDurationSec] = useState<number>(0.06);
 
   // For wide-drum mode (longer names > 12 chars)
   const [drumTriple, setDrumTriple] = useState<[string, string, string]>([
@@ -222,6 +224,12 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
         const progress = Math.min(1, elapsed / spinDurationMs);
         audioEngine.playShuffleTick(progress);
 
+        // Ramp tick interval from 60ms (fast) -> up to 340ms (dramatic slow crawl on last digit)
+        const slowFactor = Math.pow(progress, 2.4);
+        const nextDelay = Math.round(60 + slowFactor * 280);
+        setTickDurationSec(Math.max(0.05, nextDelay / 1000));
+        setRollTick((n) => n + 1);
+
         setDisplayChars(
           targetArr.map((targetChar, idx) => {
             if (idx < currentLocked) return targetChar === ' ' ? ' ' : targetChar;
@@ -229,9 +237,6 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
           })
         );
 
-        // Ramp tick interval from 55ms (fast) -> up to 340ms (dramatic slow crawl on last digit)
-        const slowFactor = Math.pow(progress, 2.4);
-        const nextDelay = Math.round(55 + slowFactor * 285);
         const tTick = window.setTimeout(runTick, nextDelay);
         timersRef.current.push(tTick);
       };
@@ -358,16 +363,11 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
               <div className="relative z-10 flex items-center justify-center gap-1.5 sm:gap-3 flex-wrap sm:flex-nowrap">
                 {displayChars.map((ch, idx) => {
                   const isLocked = idx < lockedCount;
+                  const isRolling = isSpinning && !isLocked;
                   return (
-                    <motion.div
+                    <div
                       key={idx}
-                      animate={
-                        isSpinning && !isLocked
-                          ? { y: [-3, 3, -3] }
-                          : { y: 0, scale: isLocked && isSpinning ? [1.08, 1] : 1 }
-                      }
-                      transition={{ duration: 0.14 }}
-                      className={`relative flex items-center justify-center w-11 h-20 sm:w-16 sm:h-28 md:w-20 md:h-32 rounded-xl border-2 shadow-inner ${
+                      className={`relative flex items-center justify-center w-11 h-20 sm:w-16 sm:h-28 md:w-20 md:h-32 rounded-xl border-2 shadow-inner overflow-hidden ${
                         isLocked && !isSpinning
                           ? 'border-[#F5D76E] bg-gradient-to-b from-[#1E1A10] via-[#0E1118] to-[#1E1A10] shadow-[0_0_20px_rgba(212,175,55,0.28)]'
                           : isLocked
@@ -375,14 +375,28 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
                           : 'border-[#D4AF37]/40 bg-gradient-to-b from-[#090A0E] via-[#151A26] to-[#090A0E]'
                       }`}
                     >
-                      <span
-                        className={`font-cinzel font-extrabold text-2xl sm:text-4xl md:text-5xl ${
-                          isLocked ? 'text-[#F5D76E]' : 'text-white/80 blur-[0.5px]'
-                        }`}
-                      >
-                        {ch}
-                      </span>
-                    </motion.div>
+                      {/* Top & Bottom cylindrical drum shading */}
+                      <div className="absolute inset-x-0 top-0 h-5 bg-gradient-to-b from-black/80 to-transparent pointer-events-none z-20" />
+                      <div className="absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-black/80 to-transparent pointer-events-none z-20" />
+
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        <motion.span
+                          key={isRolling ? `${idx}-${rollTick}` : `${idx}-locked-${ch}`}
+                          initial={isRolling ? { y: '-115%', opacity: 0.5 } : { y: '-40%', opacity: 0.8 }}
+                          animate={{ y: '0%', opacity: 1 }}
+                          exit={isRolling ? { y: '115%', opacity: 0.4 } : undefined}
+                          transition={{
+                            duration: isRolling ? tickDurationSec : 0.22,
+                            ease: isRolling ? 'linear' : 'easeOut',
+                          }}
+                          className={`font-cinzel font-extrabold text-2xl sm:text-4xl md:text-5xl select-none ${
+                            isLocked ? 'text-[#F5D76E]' : 'text-white/90'
+                          }`}
+                        >
+                          {ch}
+                        </motion.span>
+                      </AnimatePresence>
+                    </div>
                   );
                 })}
               </div>
@@ -594,7 +608,7 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.85, opacity: 0 }}
               transition={{ type: 'spring', stiffness: 175, damping: 16 }}
-              className="relative w-full max-w-xl rounded-3xl border-2 border-[#F5D76E] bg-gradient-to-b from-[#211B10] via-[#10131B] to-[#0B0B0D] p-8 sm:p-11 text-center shadow-[0_0_110px_rgba(245,215,110,0.5)]"
+              className="relative w-full max-w-2xl rounded-3xl border-2 border-[#F5D76E] bg-gradient-to-b from-[#211B10] via-[#10131B] to-[#0B0B0D] p-6 sm:p-11 text-center shadow-[0_0_110px_rgba(245,215,110,0.5)]"
             >
               <div className="flex items-center justify-center gap-3 mb-3">
                 <span className="h-[1px] w-14 bg-gradient-to-r from-transparent to-[#F5D76E]" />
@@ -602,7 +616,7 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
                 <span className="h-[1px] w-14 bg-gradient-to-l from-transparent to-[#F5D76E]" />
               </div>
 
-              <h2 className="font-cinzel font-extrabold text-2xl sm:text-4xl animate-shimmer-gold tracking-[0.2em] mb-5">
+              <h2 className="font-cinzel font-extrabold text-xl sm:text-3xl md:text-4xl animate-shimmer-gold tracking-[0.12em] sm:tracking-[0.16em] mb-5">
                 CONGRATULATIONS
               </h2>
 

@@ -697,64 +697,33 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
             />
 
             <motion.div
-              initial={{ scale: 0.55, opacity: 0, y: 30 }}
+              initial={{ scale: 0.6, opacity: 0, y: 25 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.85, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 170, damping: 16 }}
-              className="relative w-full max-w-2xl rounded-3xl border-2 border-[#F5D76E] bg-gradient-to-b from-[#211B10] via-[#10131B] to-[#0B0B0D] p-8 sm:p-12 text-center shadow-[0_0_120px_rgba(245,215,110,0.55)]"
+              transition={{ type: 'spring', stiffness: 175, damping: 16 }}
+              className="relative w-full max-w-2xl rounded-3xl border-2 border-[#F5D76E] bg-gradient-to-b from-[#211B10] via-[#10131B] to-[#0B0B0D] p-6 sm:p-11 text-center shadow-[0_0_110px_rgba(245,215,110,0.5)]"
             >
-              {/* Inner Art Deco Border */}
-              <div className="absolute inset-3 rounded-2xl border border-[#D4AF37]/35 pointer-events-none" />
+              <div className="flex items-center justify-center gap-3 mb-3">
+                <span className="h-[1px] w-14 bg-gradient-to-r from-transparent to-[#F5D76E]" />
+                <Trophy className="w-8 h-8 text-[#F5D76E]" />
+                <span className="h-[1px] w-14 bg-gradient-to-l from-transparent to-[#F5D76E]" />
+              </div>
 
-              {/* Grand Prize Crown + Trophy */}
-              <motion.div
-                initial={{ y: -12, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.15 }}
-                className="flex items-center justify-center gap-3 mb-3"
-              >
-                <span className="h-[1px] w-16 sm:w-24 bg-gradient-to-r from-transparent to-[#F5D76E]" />
-                <div className="p-3 rounded-full border border-[#F5D76E]/70 bg-gradient-to-br from-[#F5D76E]/25 to-black shadow-[0_0_30px_rgba(245,215,110,0.65)]">
-                  <Crown className="w-9 h-9 text-[#F5D76E]" />
-                </div>
-                <span className="h-[1px] w-16 sm:w-24 bg-gradient-to-l from-transparent to-[#F5D76E]" />
-              </motion.div>
-
-              <p className="font-playfair italic text-xs sm:text-sm tracking-[0.38em] uppercase text-[#F5D76E] mb-1">
+              <h2 className="font-cinzel font-extrabold text-xl sm:text-3xl md:text-4xl animate-shimmer-gold tracking-[0.12em] sm:tracking-[0.16em] mb-5">
                 CONGRATULATIONS
-              </p>
+              </h2>
 
-              <motion.h2
-                initial={{ letterSpacing: '0.12em' }}
-                animate={{ letterSpacing: '0.28em' }}
-                transition={{ duration: 0.8 }}
-                className="font-cinzel font-extrabold text-4xl sm:text-6xl animate-shimmer-gold mb-6 drop-shadow-[0_4px_24px_rgba(245,215,110,0.6)]"
-              >
-                WINNER!
-              </motion.h2>
-
-              <motion.div
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: 0.25 }}
-                className="mx-auto mb-6 py-6 px-6 rounded-2xl border border-[#F5D76E]/60 bg-gradient-to-r from-[#D4AF37]/10 via-[#F5D76E]/20 to-[#D4AF37]/10 shadow-[0_0_45px_rgba(212,175,55,0.28)]"
-              >
-                <div className="flex items-center justify-center gap-2 text-xs tracking-[0.3em] uppercase text-[#F5D76E]/80 mb-2">
-                  <Trophy className="w-4 h-4" />
-                  <span>PEMENANG</span>
-                </div>
-                <h3 className="font-cinzel font-extrabold text-3xl sm:text-5xl text-white tracking-wide drop-shadow-[0_2px_18px_rgba(245,215,110,0.55)]">
+              <div className="mx-auto mb-6 py-5 px-6 rounded-2xl border border-[#F5D76E]/60 bg-gradient-to-r from-[#D4AF37]/10 via-[#F5D76E]/20 to-[#D4AF37]/10">
+                <span className="text-[11px] uppercase tracking-[0.28em] text-[#F5D76E]/80 block mb-1">
+                  YOU ARE WINNER
+                </span>
+                <h3 className="font-cinzel font-extrabold text-3xl sm:text-5xl text-white tracking-wider">
                   {winnerData.label}
                 </h3>
-              </motion.div>
+              </div>
 
               {settings.drawMode === 'participant' && winnerData.participant && (
-                <motion.div
-                  initial={{ scale: 0.9, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ delay: 0.4 }}
-                  className="mx-auto max-w-md mb-7 py-4 px-6 rounded-xl border border-[#F5D76E]/50 bg-black/50"
-                >
+                <div className="mx-auto max-w-md mb-7 py-4 px-6 rounded-xl border border-[#F5D76E]/50 bg-black/50">
                   <div className="flex items-center justify-center gap-2 text-xs tracking-[0.25em] uppercase text-[#F5D76E] mb-1">
                     <UserCheck className="w-4 h-4" />
                     <span>PEMENANG BERUNTUNG</span>
@@ -767,19 +736,17 @@ export const LuckyWheelStage: React.FC<LuckyWheelStageProps> = ({
                       {winnerData.participant.department}
                     </p>
                   )}
-                </motion.div>
+                </div>
               )}
 
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.97 }}
+              <button
                 onClick={handleNextSpin}
-                className="relative z-10 inline-flex items-center gap-3 px-10 py-4 rounded-full bg-gradient-to-r from-[#BF953F] via-[#FFF3B0] to-[#AA771C] text-[#0B0B0D] font-cinzel font-extrabold text-sm sm:text-base tracking-[0.25em] uppercase shadow-[0_0_40px_rgba(245,215,110,0.75)] hover:brightness-110 transition-all cursor-pointer"
+                className="inline-flex items-center gap-3 px-9 py-3.5 rounded-full bg-gradient-to-r from-[#BF953F] via-[#FFF3B0] to-[#AA771C] text-[#0B0B0D] font-cinzel font-extrabold text-sm sm:text-base tracking-[0.22em] uppercase shadow-[0_0_35px_rgba(245,215,110,0.7)] hover:brightness-110 transition-all cursor-pointer"
               >
                 <Sparkles className="w-5 h-5" />
                 <span>NEXT DRAW</span>
                 <ArrowRight className="w-5 h-5" />
-              </motion.button>
+              </button>
             </motion.div>
           </motion.div>
         )}
