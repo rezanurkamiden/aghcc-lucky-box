@@ -50,11 +50,12 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
   const [editorTab, setEditorTab] = useState<'entri' | 'hasil'>('entri');
   const [bulbPhase, setBulbPhase] = useState(0);
 
-  // For character-reel mode (codes/numbers <= 12 chars)
-  const [displayChars, setDisplayChars] = useState<string[]>(['G', 'A', 'T', 'S', 'B', 'Y']);
+  // For character-reel mode (codes/numbers <= 12 chars) using continuous vertical tape strips
+  const [idleChars, setIdleChars] = useState<string[]>(['G', 'A', 'T', 'S', 'B', 'Y']);
+  const [reelStrips, setReelStrips] = useState<string[][] | null>(null);
+  const [reelDurations, setReelDurations] = useState<number[]>([]);
   const [lockedCount, setLockedCount] = useState<number>(6);
-  const [rollTick, setRollTick] = useState<number>(0);
-  const [tickDurationSec, setTickDurationSec] = useState<number>(0.06);
+  const [spinSeq, setSpinSeq] = useState<number>(0);
 
   // For wide-drum mode (longer names > 12 chars)
   const [drumTriple, setDrumTriple] = useState<[string, string, string]>([
@@ -97,15 +98,16 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
   // Sync initial display when idle & items change
   useEffect(() => {
     if (isSpinning || winnerData) return;
+    setReelStrips(null);
     if (availableItems.length === 0) {
-      setDisplayChars(['D', 'O', 'N', 'E']);
+      setIdleChars(['D', 'O', 'N', 'E']);
       setLockedCount(4);
       setDrumTriple(['---', 'SEMUA TERUNDI', '---']);
       return;
     }
     if (useCharReels) {
       const sample = availableItems[0].label.padEnd(maxLen, ' ').split('');
-      setDisplayChars(sample.map((c) => (c === ' ' ? '•' : c)));
+      setIdleChars(sample.map((c) => (c === ' ' ? '•' : c)));
       setLockedCount(sample.length);
     } else {
       const prev = availableItems[availableItems.length - 1]?.label || '---';
@@ -209,70 +211,64 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
       setLockedCount(0);
 
       // Total spin duration (longer for dramatic single-spin suspense on final digits)
-      const spinDurationMs = Math.max(7, Math.min(18, settings.shuffleDuration + 2)) * 1000;
-      const baseLockStart = Math.round(spinDurationMs * 0.35);
-      const remainingWindow = spinDurationMs - baseLockStart;
+      const totalSec = Math.max(7, Math.min(18, settings.shuffleDuration + 2));
+      const baseSec = totalSec * 0.36;
+      const extraWindowSec = totalSec - baseSec;
 
-      let currentLocked = 0;
+      const durations: number[] = [];
+      const strips: string[][] = targetArr.map((targetChar, r) => {
+        const ratio = reelCount > 1 ? r / (reelCount - 1) : 1;
+        // Exponential curve so final 2-3 reels take noticeably longer and crawl slowly at the end
+        const dur = Number((baseSec + extraWindowSec * Math.pow(ratio, 2.0)).toFixed(2));
+        durations.push(dur);
+
+        // Strip length proportional to reel index; index 0 (top) = winner, index M-1 (bottom) = start char
+        const midLen = 20 + r * 5;
+        const finalDisplay = targetChar === ' ' ? ' ' : targetChar;
+        const startChar = idleChars[r] ?? '•';
+        const mids = Array.from({ length: midLen }, () =>
+          SPIN_CHARS[Math.floor(Math.random() * SPIN_CHARS.length)]
+        );
+        return [finalDisplay, ...mids, startChar];
+      });
+
+      setReelDurations(durations);
+      setReelStrips(strips);
+      setSpinSeq((s) => s + 1);
+
+      // Sound ticks while reels are rolling (slowing down gradually)
+      const totalMs = totalSec * 1000;
       const startTime = performance.now();
       let isDone = false;
-
-      // Dynamic tick loop that slows down progressively as final digits approach
-      const runTick = () => {
+      const runSoundTicks = () => {
         if (isDone) return;
         const elapsed = performance.now() - startTime;
-        const progress = Math.min(1, elapsed / spinDurationMs);
+        const progress = Math.min(1, elapsed / totalMs);
         audioEngine.playShuffleTick(progress);
-
-        // Ramp tick interval from 60ms (fast) -> up to 340ms (dramatic slow crawl on last digit)
-        const slowFactor = Math.pow(progress, 2.4);
-        const nextDelay = Math.round(60 + slowFactor * 280);
-        setTickDurationSec(Math.max(0.05, nextDelay / 1000));
-        setRollTick((n) => n + 1);
-
-        setDisplayChars(
-          targetArr.map((targetChar, idx) => {
-            if (idx < currentLocked) return targetChar === ' ' ? ' ' : targetChar;
-            return SPIN_CHARS[Math.floor(Math.random() * SPIN_CHARS.length)];
-          })
-        );
-
-        const tTick = window.setTimeout(runTick, nextDelay);
+        const delay = Math.round(70 + Math.pow(progress, 2.2) * 260);
+        const tTick = window.setTimeout(runSoundTicks, delay);
         timersRef.current.push(tTick);
       };
-      runTick();
+      runSoundTicks();
 
-      // Lock reels sequentially from left to right with accelerating pause on the last 2-3 digits
-      for (let r = 0; r < reelCount; r++) {
-        const ratio = reelCount > 1 ? r / (reelCount - 1) : 1;
-        const curvedRatio = Math.pow(ratio, 2.1); // last digits wait noticeably longer
-        const lockAt = baseLockStart + Math.round(remainingWindow * curvedRatio);
-
+      // Lock sound & state synced to each reel's exact stop duration
+      durations.forEach((durSec, r) => {
         const tId = window.setTimeout(() => {
-          currentLocked = r + 1;
-          setLockedCount(currentLocked);
+          setLockedCount((prev) => Math.max(prev, r + 1));
           audioEngine.playSlotStop(r);
-          setDisplayChars(
-            targetArr.map((targetChar, idx) =>
-              idx < currentLocked
-                ? targetChar === ' '
-                  ? ' '
-                  : targetChar
-                : SPIN_CHARS[Math.floor(Math.random() * SPIN_CHARS.length)]
-            )
-          );
 
-          if (currentLocked === reelCount) {
+          if (r === reelCount - 1) {
             isDone = true;
+            setIdleChars(targetArr.map((c) => (c === ' ' ? ' ' : c)));
             const winDelay = window.setTimeout(
               () => fireJackpotCelebration(picked, chosenParticipant),
-              550
+              600
             );
             timersRef.current.push(winDelay);
           }
-        }, lockAt);
+        }, Math.round(durSec * 1000));
         timersRef.current.push(tId);
-      }
+      });
     } else {
       // Wide casino drum mode for longer names
       const totalMs = Math.max(4, Math.min(12, settings.shuffleDuration)) * 1000;
@@ -331,7 +327,7 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
             <div className="flex items-center justify-center gap-3">
               <Crown className="w-5 h-5 text-[#F5D76E]" />
               <span className="font-cinzel font-extrabold text-base sm:text-xl tracking-[0.35em] animate-shimmer-gold uppercase">
-                JACKPOT DRAW
+                GRANDPRIZE DRAW
               </span>
               <Crown className="w-5 h-5 text-[#F5D76E]" />
             </div>
@@ -361,13 +357,17 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
 
             {useCharReels ? (
               <div className="relative z-10 flex items-center justify-center gap-1.5 sm:gap-3 flex-wrap sm:flex-nowrap">
-                {displayChars.map((ch, idx) => {
+                {idleChars.map((idleCh, idx) => {
+                  const strip = reelStrips?.[idx];
                   const isLocked = idx < lockedCount;
-                  const isRolling = isSpinning && !isLocked;
+                  const cellCount = strip ? strip.length : 1;
+                  const startPercent =
+                    cellCount > 1 ? `-${((cellCount - 1) / cellCount) * 100}%` : '0%';
+
                   return (
                     <div
                       key={idx}
-                      className={`relative flex items-center justify-center w-11 h-20 sm:w-16 sm:h-28 md:w-20 md:h-32 rounded-xl border-2 shadow-inner overflow-hidden ${
+                      className={`relative w-11 h-20 sm:w-16 sm:h-28 md:w-20 md:h-32 rounded-xl border-2 shadow-inner overflow-hidden ${
                         isLocked && !isSpinning
                           ? 'border-[#F5D76E] bg-gradient-to-b from-[#1E1A10] via-[#0E1118] to-[#1E1A10] shadow-[0_0_20px_rgba(212,175,55,0.28)]'
                           : isLocked
@@ -376,26 +376,44 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
                       }`}
                     >
                       {/* Top & Bottom cylindrical drum shading */}
-                      <div className="absolute inset-x-0 top-0 h-5 bg-gradient-to-b from-black/80 to-transparent pointer-events-none z-20" />
-                      <div className="absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-black/80 to-transparent pointer-events-none z-20" />
+                      <div className="absolute inset-x-0 top-0 h-5 bg-gradient-to-b from-black/85 to-transparent pointer-events-none z-20" />
+                      <div className="absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-black/85 to-transparent pointer-events-none z-20" />
 
-                      <AnimatePresence mode="popLayout" initial={false}>
-                        <motion.span
-                          key={isRolling ? `${idx}-${rollTick}` : `${idx}-locked-${ch}`}
-                          initial={isRolling ? { y: '-115%', opacity: 0.5 } : { y: '-40%', opacity: 0.8 }}
-                          animate={{ y: '0%', opacity: 1 }}
-                          exit={isRolling ? { y: '115%', opacity: 0.4 } : undefined}
+                      {strip ? (
+                        <motion.div
+                          key={`strip-${spinSeq}-${idx}`}
+                          initial={{ y: startPercent }}
+                          animate={{ y: '0%' }}
                           transition={{
-                            duration: isRolling ? tickDurationSec : 0.22,
-                            ease: isRolling ? 'linear' : 'easeOut',
+                            duration: reelDurations[idx] || 4,
+                            ease: [0.08, 0.9, 0.14, 1],
                           }}
-                          className={`font-cinzel font-extrabold text-2xl sm:text-4xl md:text-5xl select-none ${
-                            isLocked ? 'text-[#F5D76E]' : 'text-white/90'
-                          }`}
+                          style={{ height: `${cellCount * 100}%` }}
+                          className="w-full flex flex-col"
                         >
-                          {ch}
-                        </motion.span>
-                      </AnimatePresence>
+                          {strip.map((ch, cIdx) => (
+                            <div
+                              key={cIdx}
+                              style={{ height: `${100 / cellCount}%` }}
+                              className="w-full flex items-center justify-center shrink-0"
+                            >
+                              <span
+                                className={`font-cinzel font-extrabold text-2xl sm:text-4xl md:text-5xl select-none ${
+                                  cIdx === 0 && isLocked ? 'text-[#F5D76E]' : 'text-white/90'
+                                }`}
+                              >
+                                {ch}
+                              </span>
+                            </div>
+                          ))}
+                        </motion.div>
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <span className="font-cinzel font-extrabold text-2xl sm:text-4xl md:text-5xl text-[#F5D76E] select-none">
+                            {idleCh}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -426,7 +444,7 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
               className="flex items-center gap-3 px-9 py-3.5 rounded-full bg-gradient-to-r from-[#BF953F] via-[#F5D76E] to-[#AA771C] text-[#0B0B0D] font-cinzel font-extrabold text-base sm:text-lg tracking-[0.22em] uppercase shadow-[0_0_30px_rgba(212,175,55,0.6)] hover:shadow-[0_0_45px_rgba(245,215,110,0.9)] hover:scale-[1.03] active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none transition-all cursor-pointer"
             >
               <Sparkles className="w-5 h-5" />
-              <span>{isSpinning ? 'SPINNING...' : 'SPIN JACKPOT'}</span>
+              <span>{isSpinning ? 'SPINNING...' : 'SPIN GRANDPRIZE'}</span>
             </button>
 
             <button
