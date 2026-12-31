@@ -47,7 +47,6 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
   onShowNotice,
 }) => {
   const [isSpinning, setIsSpinning] = useState(false);
-  const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [leverPulled, setLeverPulled] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editorTab, setEditorTab] = useState<'entri' | 'hasil'>('entri');
@@ -154,7 +153,6 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
     timersRef.current.forEach((t) => clearTimeout(t));
     timersRef.current = [];
     setIsSpinning(false);
-    setRemainingSec(null);
     audioEngine.playWinner();
     audioEngine.playConfetti();
     const colors = ['#D4AF37', '#F5D76E', '#FFF3B0', '#FFFFFF', '#AA771C'];
@@ -212,11 +210,6 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
     setIsSpinning(true);
 
     const totalSec = Math.max(5, Math.min(60, settings.slotDuration || 20));
-    setRemainingSec(totalSec);
-    const countdownInterval = window.setInterval(() => {
-      setRemainingSec((prev) => (prev !== null && prev > 1 ? prev - 1 : prev));
-    }, 1000);
-    timersRef.current.push(countdownInterval);
 
     if (useCharReels) {
       const targetArr = picked.label.padEnd(maxLen, ' ').split('');
@@ -342,11 +335,6 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
                 GRANDPRIZE DRAW
               </span>
               <Crown className="w-5 h-5 text-[#F5D76E]" />
-              {isSpinning && remainingSec !== null && (
-                <span className="ml-2 px-2.5 py-0.5 rounded-full border border-[#F5D76E]/70 bg-[#D4AF37]/20 font-montserrat font-bold text-xs text-[#F5D76E] tabular-nums">
-                  {remainingSec}s
-                </span>
-              )}
             </div>
 
             {/* Chasing Golden Bulbs */}
