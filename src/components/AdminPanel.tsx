@@ -759,6 +759,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     />
                   </div>
 
+                  {/* Slot Machine Duration (up to 60s) */}
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-white/60">Durasi Putaran Slot Machine (Grand Prize)</span>
+                      <span className="text-[#F5D76E] font-bold">
+                        {state.settings.slotDuration || 20} Detik
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={5}
+                      max={60}
+                      step={5}
+                      value={state.settings.slotDuration || 20}
+                      onChange={(e) =>
+                        onUpdateSettings({
+                          ...state.settings,
+                          slotDuration: Number(e.target.value),
+                        })
+                      }
+                      className="w-full accent-[#D4AF37]"
+                    />
+                  </div>
+
                   {/* Hotel Logo Upload */}
                   <div>
                     <label className="block text-xs text-white/60 mb-1.5">Logo Hotel</label>

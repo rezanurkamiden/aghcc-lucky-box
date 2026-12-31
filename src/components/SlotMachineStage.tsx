@@ -26,6 +26,7 @@ interface SlotMachineStageProps {
   slotWonIndices: number[];
   participants: Participant[];
   onUpdateSlotText: (text: string) => void;
+  onUpdateSlotDuration: (seconds: number) => void;
   onResetSlotWon: () => void;
   onWin: (itemIndex: number, itemLabel: string, winnerParticipant: Participant | null) => void;
   onRequestReset: () => void;
@@ -39,12 +40,14 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
   slotWonIndices,
   participants,
   onUpdateSlotText,
+  onUpdateSlotDuration,
   onResetSlotWon,
   onWin,
   onRequestReset,
   onShowNotice,
 }) => {
   const [isSpinning, setIsSpinning] = useState(false);
+  const [remainingSec, setRemainingSec] = useState<number | null>(null);
   const [leverPulled, setLeverPulled] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editorTab, setEditorTab] = useState<'entri' | 'hasil'>('entri');
@@ -148,7 +151,10 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
   };
 
   const fireJackpotCelebration = (picked: SlotItem, participant: Participant | null) => {
+    timersRef.current.forEach((t) => clearTimeout(t));
+    timersRef.current = [];
     setIsSpinning(false);
+    setRemainingSec(null);
     audioEngine.playWinner();
     audioEngine.playConfetti();
     const colors = ['#D4AF37', '#F5D76E', '#FFF3B0', '#FFFFFF', '#AA771C'];
@@ -205,14 +211,20 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
 
     setIsSpinning(true);
 
+    const totalSec = Math.max(5, Math.min(60, settings.slotDuration || 20));
+    setRemainingSec(totalSec);
+    const countdownInterval = window.setInterval(() => {
+      setRemainingSec((prev) => (prev !== null && prev > 1 ? prev - 1 : prev));
+    }, 1000);
+    timersRef.current.push(countdownInterval);
+
     if (useCharReels) {
       const targetArr = picked.label.padEnd(maxLen, ' ').split('');
       const reelCount = targetArr.length;
       setLockedCount(0);
 
-      // Total spin duration (longer for dramatic single-spin suspense on final digits)
-      const totalSec = Math.max(7, Math.min(18, settings.shuffleDuration + 2));
-      const baseSec = totalSec * 0.36;
+      // Dramatic Grand Prize spin duration (5–60s) with intense slow-down on final digits
+      const baseSec = totalSec * 0.34;
       const extraWindowSec = totalSec - baseSec;
 
       const durations: number[] = [];
@@ -222,8 +234,8 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
         const dur = Number((baseSec + extraWindowSec * Math.pow(ratio, 2.0)).toFixed(2));
         durations.push(dur);
 
-        // Strip length proportional to reel index; index 0 (top) = winner, index M-1 (bottom) = start char
-        const midLen = 20 + r * 5;
+        // Strip length scales with reel duration so high-speed spinning stays lively even at 60s
+        const midLen = Math.max(22, Math.round(dur * 4.5) + r * 4);
         const finalDisplay = targetChar === ' ' ? ' ' : targetChar;
         const startChar = idleChars[r] ?? '•';
         const mids = Array.from({ length: midLen }, () =>
@@ -245,7 +257,7 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
         const elapsed = performance.now() - startTime;
         const progress = Math.min(1, elapsed / totalMs);
         audioEngine.playShuffleTick(progress);
-        const delay = Math.round(70 + Math.pow(progress, 2.2) * 260);
+        const delay = Math.round(75 + Math.pow(progress, 2.2) * 280);
         const tTick = window.setTimeout(runSoundTicks, delay);
         timersRef.current.push(tTick);
       };
@@ -262,7 +274,7 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
             setIdleChars(targetArr.map((c) => (c === ' ' ? ' ' : c)));
             const winDelay = window.setTimeout(
               () => fireJackpotCelebration(picked, chosenParticipant),
-              600
+              650
             );
             timersRef.current.push(winDelay);
           }
@@ -271,7 +283,7 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
       });
     } else {
       // Wide casino drum mode for longer names
-      const totalMs = Math.max(4, Math.min(12, settings.shuffleDuration)) * 1000;
+      const totalMs = totalSec * 1000;
       const startTime = performance.now();
       let idxCursor = 0;
 
@@ -330,6 +342,11 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
                 GRANDPRIZE DRAW
               </span>
               <Crown className="w-5 h-5 text-[#F5D76E]" />
+              {isSpinning && remainingSec !== null && (
+                <span className="ml-2 px-2.5 py-0.5 rounded-full border border-[#F5D76E]/70 bg-[#D4AF37]/20 font-montserrat font-bold text-xs text-[#F5D76E] tabular-nums">
+                  {remainingSec}s
+                </span>
+              )}
             </div>
 
             {/* Chasing Golden Bulbs */}
@@ -560,7 +577,25 @@ export const SlotMachineStage: React.FC<SlotMachineStageProps> = ({
                     className="flex-1 w-full p-3.5 rounded-xl bg-black/60 border border-[#D4AF37]/35 text-sm text-white leading-relaxed focus:outline-none focus:border-[#F5D76E] resize-none"
                   />
 
-                  <p className="mt-2.5 text-[11px] text-white/50">
+                  <div className="mt-3 pt-3 border-t border-white/10">
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="text-white/70">Durasi Putaran Grand Prize</span>
+                      <span className="font-bold text-[#F5D76E]">
+                        {settings.slotDuration || 20} Detik
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={5}
+                      max={60}
+                      step={5}
+                      value={settings.slotDuration || 20}
+                      onChange={(e) => onUpdateSlotDuration(Number(e.target.value))}
+                      className="w-full accent-[#D4AF37]"
+                    />
+                  </div>
+
+                  <p className="mt-2 text-[11px] text-white/50">
                     Tips: Ketik atau paste daftar nomor undian / kode kupon / nomor meja (1 per baris atau pisah koma).
                   </p>
                 </div>

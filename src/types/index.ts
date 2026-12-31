@@ -51,6 +51,7 @@ export interface EventSettings {
   logoUrl: string;
   shuffleDuration: number; // 5 to 15 seconds (Lucky Box)
   wheelDuration: number; // 5 to 60 seconds (Lucky Wheel)
+  slotDuration: number; // 5 to 60 seconds (Slot Machine)
   drawMode: DrawMode;
   wheelItemsText: string; // Comma or newline-separated items for Lucky Wheel
   slotItemsText: string; // Comma or newline-separated items for Slot Machine

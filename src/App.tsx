@@ -536,6 +536,12 @@ export function App() {
                   slotWonIndices: [],
                 }))
               }
+              onUpdateSlotDuration={(seconds) =>
+                setState((prev) => ({
+                  ...prev,
+                  settings: { ...prev.settings, slotDuration: seconds },
+                }))
+              }
               onResetSlotWon={() => setState((prev) => ({ ...prev, slotWonIndices: [] }))}
               onWin={handleSlotWin}
               onRequestReset={() => setIsResetModalOpen(true)}

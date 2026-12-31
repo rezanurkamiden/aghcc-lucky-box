@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS: EventSettings = {
   logoUrl: '/aston-logo.png',
   shuffleDuration: 7,
   wheelDuration: 15,
+  slotDuration: 20,
   drawMode: 'prize',
   wheelItemsText: [
     'Voucher Stay Executive',
